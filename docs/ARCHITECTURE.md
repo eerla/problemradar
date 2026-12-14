@@ -1,0 +1,13 @@
+# Architecture
+## Stack
+Python 3.12; FastAPI; Streamlit and Plotly; hosted Supabase PostgreSQL with pgvector; SQLAlchemy 2, psycopg 3, Alembic; HTTPX; Pydantic; APScheduler in a dedicated worker; Sentence Transformers; scikit-learn/HDBSCAN when justified; API LLM initially, llama.cpp Gemma/Qwen later; pytest, Ruff, mypy, GitHub Actions; optional Docker Compose. Pin compatible versions per milestone. No Redis, Celery or separate vector database initially.
+## Flow
+Source registry -> ingestion/checkpoint -> permitted evidence -> extraction -> embeddings/matching -> canonical problems -> analytics snapshots -> FastAPI -> dashboard. Worker runs independently of API/dashboard. Use durable job state and a database lock or lease to prevent overlapping runs. A local worker only runs while the machine is awake; hosted always-on deployment is a later operational decision.
+## Proposed package boundaries
+`src/problemradar/{config,db,sources,ingestion,extraction,embeddings,matching,intelligence,jobs,api}`; `dashboard/`; `migrations/`; `tests/{unit,integration,evaluation}`; `docs/`. This is a proposed layout, not implemented.
+## Proposed data model
+sources, source_items (unique source/external ID), ingestion_checkpoints, job_runs, extraction_runs (model/prompt/schema version), observations (source item reference), problems (canonical identity), problem_evidence (unique observation/problem link), embeddings (model/version/dimension), metric_snapshots (window and coverage), watchlist, review_events. Final DDL is deferred to the relevant milestone. Preserve provenance and deletion propagation; avoid storing unnecessary identifiers. Model changes require versioned re-embedding, not mixing incompatible vectors.
+## Database access
+Server-side SQLAlchemy via Supabase PostgreSQL connection string. Choose direct connection or session pooler according to network support; use TLS and restricted runtime role. Separate migration privileges. Keep secrets in ignored local environment configuration; use placeholders only in examples. Dashboard accesses API, not privileged database credentials. Disable unnecessary public exposure and configure grants/RLS where applicable.
+## Interfaces
+Source adapter: fetch incremental page, return records and cursor. LLM provider: structured extraction from permitted inputs. Embedding provider: versioned vector output. Matching: candidate search plus evaluated decision. Analytics: deterministic metrics with versioned ranking configuration. API: read profiles, evidence, trends and watchlist; authorized management actions. Use timeouts, bounded retries and transactional idempotency.
